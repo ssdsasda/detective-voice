@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detective speaker voice</title>
+<meta name="claude:search" content="A live voice changer that drops your microphone to one very deep, flat voice coming out of a TV speaker, like an anonymous detective on a broadcast. It learns your pitch by itself. Talk live, record a take, or load an audio file, adjust pitch, flatness, throat, speaker and room, and save a WAV. Black and white page with a large speaker grille that moves with your voice.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Hanken+Grotesk:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0c0d);--ink:light-dark(#0d0d0f,#f4f4f2);--soft:light-dark(#5a5a60,#a9a9ae);--line:light-dark(#d5d5d8,#36363a);--red:light-dark(#b80f2a,#ff5a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Libre Caslon Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:30px}p{margin:0}
+button,.file{font:600 16px/1.2 inherit;font-family:inherit;min-height:48px;padding:12px 18px;border:1.5px solid var(--ink);background:none;color:var(--ink);border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{max-width:1240px;margin:auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:center}
+#grille{width:100%;aspect-ratio:1;display:block;max-height:76vh}
+.panel{display:grid;gap:18px}
+#rec.big{min-height:104px;font-size:28px;background:var(--ink);color:var(--bg);border-radius:8px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline;text-underline-offset:4px}.more{display:grid;gap:18px;padding-top:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#live{background:var(--ink);color:var(--bg)}
+#live[aria-pressed=true],#rec[aria-pressed=true]{background:var(--red);border-color:var(--red);color:var(--bg)}
+#msg{color:var(--soft);min-height:3em}#msg.bad{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:8px 14px;border-color:var(--line);font-weight:400}
+.chips button[aria-pressed=true]{border-color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--ink)}
+.row{display:grid;grid-template-columns:84px minmax(0,1fr) 48px;gap:12px;align-items:center;min-height:44px}
+.row output{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;accent-color:var(--red);margin:0}
+.take{display:grid;gap:10px}
+.take .chips button,.file{border-color:var(--ink);min-height:44px;padding:8px 14px;font-weight:600}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.io{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 12px;align-items:center}
+select{font:16px/1.2 "Hanken Grotesk",system-ui,sans-serif;width:100%;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.tog{display:flex;flex-wrap:wrap;gap:4px 28px}.tog label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tog input{width:22px;height:22px;accent-color:var(--red);margin:0}
+@media(max-width:680px){main{grid-template-columns:minmax(0,1fr);padding-top:16px}#grille{max-height:38vh;aspect-ratio:auto;height:38vh}}
+</style>
+<main>
+<canvas id="grille" role="img" aria-label="Speaker grille that moves with the voice"></canvas>
+<div class="panel">
+ <h1>Detective speaker voice</h1>
+ <button id="rec" class="big" aria-pressed="false">Press and talk</button>
+ <p id="msg" role="status">Press the button, say something, then press it again. You will hear the deep voice.</p>
+ <div class="take"><p id="takeinfo">Your recording will show up here.</p>
+ <div class="chips"><button id="play" disabled>Play</button><button id="save" disabled>Save it</button><label class="file" hidden>Load audio<input type="file" id="file" accept="audio/*,video/*"></label></div></div>
+ <details><summary>More options</summary><div class="more">
+<button id="live" aria-pressed="false">Go live</button>
+ <div class="io"><label for="mic">Your mic</label><select id="mic"><option value="">Default mic</option></select><label for="out">Send voice to</label><select id="out"><option value="">My speakers</option></select></div>
+ <div class="tog"><label><input type="checkbox" id="hear"> Hear myself</label><label><input type="checkbox" id="dry"> My real voice</label></div>
+ <div class="chips" id="presets"></div>
+ <div id="sliders"></div>
+ </div></details>
+</div>
+</main>
+<style>
+.obs{background:var(--ink);color:var(--bg)}.obs .inner{display:grid;gap:20px;padding-top:16px}.obs>div{max-width:1240px;margin:auto;padding:36px 20px 44px;display:grid;gap:20px}
+.obs ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px 40px}
+.obs a{color:inherit;font-weight:600}.obs h3{font:600 20px/1.3 "Hanken Grotesk",system-ui,sans-serif;margin:8px 0 0}.obs .dl{display:inline-flex;align-items:center;min-height:48px;padding:12px 18px;background:var(--bg);color:var(--ink);border-radius:4px;text-decoration:none}.con{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}.con button{background:var(--bg);color:var(--ink);border-color:var(--bg)}.con p{flex:1 1 260px}
+.obs li{border-top:1px solid currentColor;padding-top:12px}.obs b{display:block}
+</style>
+<section class="obs" id="discord"><div><details><summary>Talk live on Discord calls</summary><div class="inner">
+<h3>Without Clownfish</h3>
+<div class="con"><button id="connect">Connect to Discord</button><p id="cable">Do step 1 first, then press Connect. You only set this up once.</p></div>
+<ol>
+<li><b>Install the free virtual cable</b>It gives your computer a pretend mic. Windows: <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE</a>. Unzip it, run the setup as administrator, then restart. Mac: <a href="https://existential.audio/blackhole/" target="_blank" rel="noopener">BlackHole 2ch</a>.</li>
+<li><b>Press Connect, above</b>It picks the cable for you and goes live. Keep this tab open while you talk.</li>
+<li><b>Pick the cable as your mic in Discord</b>User Settings, then Voice &amp; Video. Set Input Device to CABLE Output (BlackHole 2ch on Mac).</li>
+<li><b>Turn off Discord's voice cleanup</b>Same screen: Noise Suppression, Echo Cancellation and Automatic Gain Control all off. Otherwise Discord may cut the deep voice out.</li>
+</ol>
+<h3>With Clownfish, on Windows</h3>
+<div class="con"><a class="dl" href="DetectiveVoice.zip" download>Download the Clownfish plugin</a><p>You don't need the cable or this page open. The voice runs inside Clownfish.</p></div>
+<ol>
+<li><b>Install Clownfish</b>Get it from <a href="https://clownfish-translator.com/voicechanger/" target="_blank" rel="noopener">clownfish-translator.com</a> and pick your mic in its setup.</li>
+<li><b>Copy the plugin in</b>Unzip the download and copy both .dll files into C:\Program Files\Clownfish\vst</li>
+<li><b>Turn it on</b>Restart Clownfish, right-click its icon by the clock, open VST Effects and turn on Detective Voice. If one file gives an error, delete that one.</li>
+<li><b>Set up Discord</b>Keep your normal mic as the Input Device. Turn off Noise Suppression, Echo Cancellation and Automatic Gain Control.</li>
+</ol>
+<p>For the first way, games, Zoom and OBS work the same: choose the cable as the microphone. Use Chrome or Edge on a computer. Your voice is changed on your own computer and is not uploaded.</p>
+</div></details></div></section>
+
+<script id="dsp">
+class Biq{constructor(){this.a=this.b=this.c=this.d=0;this.k=[1,0,0,0,0]}
+ set(type,f,q,db,sr){const w=2*Math.PI*Math.min(f,sr*.45)/sr,c=Math.cos(w),al=Math.sin(w)/(2*q);let b0,b1,b2,a0=1+al,a1=-2*c,a2=1-al;
+  if(type=='lp'){b1=1-c;b0=b2=b1/2}else if(type=='hp'){b1=-1-c;b0=b2=(1+c)/2}else if(type=='shelf'){const A=10**(db/40),u=A+1,v=A-1,z=2*Math.sqrt(A)*al;b0=A*(u+v*c+z);b1=-2*A*(v+u*c);b2=A*(u+v*c-z);a0=u-v*c+z;a1=2*(v-u*c);a2=u-v*c-z}else{const A=10**(db/40);b0=1+al*A;b1=a1;b2=1-al*A;a0=1+al/A;a2=1-al/A}
+  this.k=[b0/a0,b1/a0,b2/a0,a1/a0,a2/a0]}
+ run(x){const k=this.k,y=k[0]*x+k[1]*this.a+k[2]*this.b-k[3]*this.c-k[4]*this.d;this.b=this.a;this.a=x;this.d=this.c;this.c=y;return y}}
+// Voice engine. Runs inside an AudioWorklet when live, and directly for recorded takes.
+// One voice, dropped to a very low pitch and flattened, while the vowels keep their shape so words stay clear.
+class Deep{ // rebuilds speech from single pitch pulses, spaced further apart
+ constructor(sr,med){this.sr=sr;this.N=32768;this.x=new Float32Array(this.N);this.y=new Float32Array(this.N);this.l=new Float32Array(this.N);
+  this.t=0;this.lat=Math.round(sr*.034);this.s=0;this.m=0;this.T=0;this.prev=0;this.med=med||125;this.h=[];this.lp=[new Biq(),new Biq()];this.lp.forEach(q=>q.set('lp',700,.7,0,sr));this.dec=Math.round(sr/6000);this.near=0;this.r=1}
+ detect(){const D=this.dec,sr=this.sr/D,W=Math.round(sr*.026),a=Math.floor(sr/380),b=Math.ceil(sr/62),M=this.N-1,o=this.t-(W+b)*D,g=i=>this.l[(o+i*D+this.N*4)&M];
+  const v=this.v||(this.v=new Float32Array(1024));for(let i=0;i<W+b;i++)v[i]=g(i);
+  let e0=1e-9;for(let k=0;k<W;k++)e0+=v[k]*v[k];let e1=e0;const c=this.c||(this.c=new Float32Array(256));let best=0;
+  for(let L=1;L<=b;L++){e1+=v[L+W-1]**2-v[L-1]**2;if(L<a-1)continue;let s=0;for(let k=0;k<W;k++)s+=v[k]*v[k+L];c[L]=s/Math.sqrt(e0*Math.max(e1,1e-9));if(L>=a&&L<b&&c[L]>best)best=c[L]}
+  const loud=e0/W>4e-6;if(!loud||best<(this.T?.5:.65)){this.T=0;return}
+  for(let L=a;L<b;L++)if(c[L]>best*(Deep.thr||.88)&&c[L]>=c[L-1]&&c[L]>=c[L+1]){const z=c[L-1]-2*c[L]+c[L+1],T=(L+(z<0?.5*(c[L-1]-c[L+1])/z:0))*D;
+   if(this.T&&Math.abs(Math.log2(T/this.T))>.35&&!this.jump){this.jump=1;return} // ignore one-off octave slips
+   this.jump=0;this.T=T;if(best>.8){this.h.push(this.sr/T);if(this.h.length>500)this.h.shift();if(this.h.length>40&&this.h.length%10==0)this.med=[...this.h].sort((p,q)=>p-q)[this.h.length>>1]}return}}
+ run(x,p){const M=this.N-1,sr=this.sr,t=++this.t;this.x[t&M]=x;this.l[t&M]=this.lp[1].run(this.lp[0].run(x));if(t%256==0)this.detect();
+  const now=t-this.lat; // the moment being rebuilt
+  while(this.s<now+1){const s=this.s,T=this.T;
+   if(T){ // voiced: copy the nearest pitch pulse
+    let m=this.m;if(Math.abs(m-s)>3*T||!this.prev)m=this.peak(s,T*.5);else while(m<s-T*.5)m=this.peak(m+T,T*.18);this.m=m;this.prev=1;
+    const f0=sr/T,out=p.target*(f0/this.med)**(1-p.flat),Ts=Math.min(sr/42,sr/out);this.grain(m,s,Math.min(Math.max(T*1.15,Ts*.55),sr*.016),p.body,1.25);this.s=s+Ts}
+   else{const S=sr*.005;this.prev=0;this.grain(s,s,S,1,.8);this.s=s+S}}
+  const i=(now-Math.round(sr*.017))&M,v=this.y[i];this.y[i]=0;return v}
+ peak(c,r){let b=-1e9,k=c;const M=this.N-1;for(let i=Math.round(c-r);i<=c+r&&i<=this.t;i++){const v=this.l[i&M];if(v>b){b=v;k=i}}return k}
+ grain(m,s,H,body,g){const M=this.N-1,R=Math.round(H/body),o=Math.round(s);for(let k=-R;k<=R;k++){const p=m+k*body,i=Math.floor(p),q=p-i,w=.5+.5*Math.cos(Math.PI*k/(R+1));this.y[(o+k)&M]+=g*w*(this.x[i&M]*(1-q)+this.x[(i+1)&M]*q)}}}
+class Voice{
+ constructor(sr,med){this.sr=sr;this.e=new Deep(sr,med);this.q=Array.from({length:9},()=>new Biq());this.q[0].set('hp',60,.7,0,sr);
+  this.env=0;this.gate=0;this.lev=.05;this.lo=.1;this.combs=[.0297,.0371,.0411,.0437].map(t=>({b:new Float32Array(Math.round(t*sr)),i:0,l:0}));this.set({deep:0,flat:45,body:-1,speaker:30,room:12,volume:80})}
+ set(p){const sr=this.sr,s=p.speaker/100;this.p={target:75*2**(p.deep/12),flat:p.flat/100,body:2**(p.body/12)};
+  this.room=p.room/100;this.vol=(p.volume/100)**2*1.5;this.drive=.4+2.2*s;
+  const q=this.q,hp=38+150*s*s,lp=9000*(3800/9000)**s;q[1].set('hp',hp,.7,0,sr);q[2].set('lp',lp,.6,0,sr);q[3].set('lp',lp,.8,0,sr);
+  q[4].set('pk',85,.7,7,sr);q[5].set('pk',420,.8,-3,sr);q[6].set('pk',750,1.2,-3,sr);q[7].set('pk',2300,.9,3,sr);q[8].set('shelf',5000,.6,-6,sr)}
+ run(inp,out){if(this.dry){out.set(inp);return}const sr=this.sr,q=this.q,n=inp.length,k=t=>1-Math.exp(-1/(sr*t)),fa=k(.003),fr=k(.15),gs=k(.006),gr=k(.18),ls=k(.8);
+  for(let i=0;i<n;i++){let x=q[0].run(inp[i]);const a=Math.abs(x);this.env+=(a-this.env)*(a>this.env?fa:fr);
+   const o=Math.min(1,Math.max(.1,(this.env-.0008)/.003));this.gate+=(o-this.gate)*(o>this.gate?gs:gr); // room noise dips gently, never cuts
+   if(this.env>.004)this.lev+=(this.env-this.lev)*ls;
+   let y=this.e.run(x*this.gate*Math.min(6,.28/(this.lev+.012)),this.p);
+   for(let j=4;j<9;j++)y=q[j].run(y);y=q[1].run(y);
+   const c=Math.abs(y);this.lo+=(c-this.lo)*(c>this.lo?fa:fr);y*=.32/(.12+this.lo); // hold a steady, unemotional level
+   y=Math.tanh(y*this.drive)/Math.tanh(this.drive);y=q[3].run(q[2].run(y));
+   if(this.room){let w=0;for(const c of this.combs){const v=c.b[c.i];c.l=v*.6+c.l*.4;c.b[c.i]=y+c.l*.74;c.i=(c.i+1)%c.b.length;w+=v}y+=w*.2*this.room}
+   y*=this.vol;out[i]=Math.abs(y)<.6?y:Math.sign(y)*(.6+.38*Math.tanh((Math.abs(y)-.6)/.38))}}}
+if(typeof registerProcessor=='function')registerProcessor('voice',class extends AudioWorkletProcessor{
+ constructor(){super();this.v=new Voice(sampleRate);this.n=0;this.port.onmessage=e=>{if(e.data.p)this.v.set(e.data.p);if(e.data.med)this.v.e.med=e.data.med;if('rec'in e.data)this.rec=e.data.rec;if('mute'in e.data)this.mute=e.data.mute;if('dry'in e.data)this.v.dry=e.data.dry}}
+ process(I,O){const x=I[0][0],o=O[0][0];if(!x)return true;if(this.rec)this.port.postMessage(x.slice());if(++this.n%200==0&&this.v.e.h.length>40)this.port.postMessage({med:this.v.e.med});if(this.mute)o.fill(0);else{this.v.run(x,o);for(let c=1;c<O[0].length;c++)O[0][c].set(o)}return true}});
+</script>
+<script>{
+const $=i=>document.getElementById(i);
+const S=[['deep','Pitch',-6,10,.5],['flat','Flatness',0,100,1],['body','Throat',-5,3,.5],['speaker','Speaker',0,100,1],['room','Room',0,100,1],['volume','Volume',0,100,1]];
+const P={'On the TV':[0,45,-1,30,12],'Bigger speaker':[-1,45,-2,12,35],'Fully flat robot':[0,100,-1,30,12],'Not so deep':[5,40,0,30,10]};
+let p={deep:0,flat:45,body:-1,speaker:30,room:12,volume:80},med=0;
+try{const o=JSON.parse(localStorage.speakerVoice3||'{}');for(const s of S)if(Number.isFinite(o[s[0]]))p[s[0]]=Math.min(s[3],Math.max(s[2],o[s[0]]))}catch{}
+let ac,stream,src,node,an,isLive=false,isRec=false,chunks=[],raw=null,rate=48000,done=null,player=null,timer;
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
+$('sliders').innerHTML=S.map(s=>`<div class="row"><label for="${s[0]}">${s[1]}</label><input type="range" id="${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}"><output for="${s[0]}" id="${s[0]}-o"></output></div>`).join('');
+$('presets').innerHTML=Object.keys(P).map(k=>`<button>${k}</button>`).join('');
+const show=()=>{for(const s of S){$(s[0]).value=p[s[0]];$(s[0]+'-o').textContent=/deep|body/.test(s[0])&&p[s[0]]>0?'+'+p[s[0]]:String(p[s[0]]).replace('-','−')}
+ for(const b of $('presets').children){const v=P[b.textContent];b.setAttribute('aria-pressed',S.slice(0,5).every((s,i)=>p[s[0]]==v[i]))}};
+const change=()=>{show();try{localStorage.speakerVoice3=JSON.stringify(p)}catch{}node?.send({p});if(raw){done=null;clearTimeout(timer);if(player)timer=setTimeout(playTake,200)}};
+$('sliders').oninput=e=>{p[e.target.id]=+e.target.value;change()};
+$('presets').onclick=e=>{const v=P[e.target.textContent];if(v){S.slice(0,5).forEach((s,i)=>p[s[0]]=v[i]);change()}};
+show();
+
+const ctx=async()=>{if(!ac){ac=new (window.AudioContext||webkitAudioContext)({latencyHint:'interactive'});an=ac.createAnalyser();an.fftSize=1024;an.connect(ac.destination);
+ const d=ac.createMediaStreamDestination();an.connect(d);monitor=new Audio();monitor.srcObject=d.stream;monitor.muted=true}await ac.resume();await route()};
+// Devices. Sound goes to the chosen output; when that is a cable, a second copy can go to the headphones.
+const CABLE=/cable input|blackhole|vb-audio|voicemeeter.*input/i,CABLEMIC=/cable output|blackhole|voicemeeter.*out/i;
+let monitor=null,pick={mic:'',out:''};try{pick={...pick,...JSON.parse(localStorage.speakerVoiceIO||'{}')}}catch{}
+const keep=()=>{try{localStorage.speakerVoiceIO=JSON.stringify(pick)}catch{}};
+const canRoute='setSinkId'in (window.AudioContext||{prototype:{}}).prototype;
+async function listDevices(){let d=[];try{d=await navigator.mediaDevices.enumerateDevices()}catch{}
+ const fill=(id,kind,first)=>{const e=$(id),l=d.filter(x=>x.kind==kind&&x.label&&!/^(default|communications)$/.test(x.deviceId));e.replaceChildren(new Option(first,''),...l.map(x=>new Option(x.label,x.deviceId)));if([...e.options].some(o=>o.value==pick[id]))e.value=pick[id];return l};
+ const mics=fill('mic','audioinput','Default mic'),outs=fill('out','audiooutput','My speakers');$('out').disabled=!canRoute;return{all:d,mics,outs,cable:outs.find(o=>CABLE.test(o.label))}}
+const toCable=()=>!!$('out').value;
+async function route(){if(!ac)return;if(canRoute&&(ac.sinkId||'')!==$('out').value)await ac.setSinkId($('out').value);
+ const on=toCable()&&($('hear').checked||!!player);monitor.muted=!on;if(on)monitor.play().catch(()=>{});else monitor.pause()}
+const learned=m=>{med=m;if(isLive&&!$('dry').checked)say(`You are live${toCable()?' on the cable':''}. Your pitch is about ${Math.round(m)} Hz, dropped to ${Math.round(75*2**(p.deep/12))} Hz.`)};
+const onRaw=x=>{if(isRec)chunks.push(x)};
+async function openMic(){
+ if(node)return;
+ if(!navigator.mediaDevices?.getUserMedia)throw{name:'NotAllowedError'};
+ stream=await navigator.mediaDevices.getUserMedia({audio:{...($('mic').value?{deviceId:{exact:$('mic').value}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+ const dv=await listDevices();
+ if(!$('mic').value&&CABLEMIC.test(stream.getAudioTracks()[0].label)){const m=dv.mics.find(x=>!CABLEMIC.test(x.label));if(m){stream.getTracks().forEach(t=>t.stop());pick.mic=$('mic').value=m.deviceId;keep();return openMic()}} // never listen to our own cable
+ await ctx();src=ac.createMediaStreamSource(stream);
+ try{const u=URL.createObjectURL(new Blob([$('dsp').textContent],{type:'text/javascript'}));if(!ac.ready_){await ac.audioWorklet.addModule(u);ac.ready_=true}
+  const n=new AudioWorkletNode(ac,'voice',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[2]});n.port.onmessage=e=>e.data.med?learned(e.data.med):onRaw(e.data);n.send=m=>n.port.postMessage(m);node=n;
+ }catch(e){ // older browsers, or a page that blocks worklets
+  const n=ac.createScriptProcessor(1024,1,2),v=new Voice(ac.sampleRate,med);let mute=true,cnt=0;n.send=m=>{if(m.p)v.set(m.p);if('mute'in m)mute=m.mute;if('dry'in m)v.dry=m.dry};
+  n.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0),o=e.outputBuffer.getChannelData(0);onRaw(x.slice());if(mute)o.fill(0);else{v.run(x,o);if(v.e.h.length>40&&!(++cnt%25))learned(v.e.med)}e.outputBuffer.getChannelData(1).set(o)};node=n}
+ node.send({p,med,mute:!isLive,dry:$('dry').checked});src.connect(node);node.connect(an)}
+function closeMic(){if(isLive||isRec)return;src?.disconnect();node?.disconnect();stream?.getTracks().forEach(t=>t.stop());src=node=stream=null}
+function micFail(e){isLive=isRec=false;sync();closeMic();
+ say(e?.name=='NotFoundError'?'No microphone found. Plug one in and try again.':'The microphone is blocked here. Open this page in Chrome or Edge and allow the mic, or load an audio file below.',true)}
+const sync=()=>{$('live').setAttribute('aria-pressed',isLive);$('live').textContent=isLive?'Stop live':'Go live';$('rec').setAttribute('aria-pressed',isRec);$('rec').textContent=isRec?'Stop':'Press and talk';
+ $('play').disabled=$('save').disabled=!raw||isRec;$('play').textContent=player?'Stop':'Play'};
+$('live').onclick=async()=>{$('live').disabled=true;try{isLive=!isLive;if(isLive){stopTake();await openMic();node.send({mute:false});say('You are live. Talk for a few seconds while it learns your pitch.')}else{node?.send({mute:true});closeMic();say('Live voice is off.')}sync()}catch(e){micFail(e)}$('live').disabled=false};
+$('rec').onclick=async()=>{$('rec').disabled=true;try{if(!isRec){stopTake();await openMic();chunks=[];isRec=true;node.send({rec:true});say('Listening. Talk now, then press Stop.')}
+ else{isRec=false;node.send({rec:false});rate=ac.sampleRate;closeMic();const n=chunks.reduce((a,c)=>a+c.length,0),r=new Float32Array(n);let i=0;for(const c of chunks){r.set(c,i);i+=c.length}chunks=[];if(n){setTake(r,'Your take');playTake()}}sync()}catch(e){micFail(e)}$('rec').disabled=false};
+function setTake(r,name){raw=r;done=null;$('takeinfo').textContent=`${name}, ${(r.length/rate).toFixed(1)} seconds.`;say('Done. Press Save it, then drag the file into a Discord chat.');sync()}
+function render(){if(done)return done;let v=new Voice(rate);v.run(raw,new Float32Array(raw.length));const m=v.e.med;v=new Voice(rate,m);v.set(p);const x=new Float32Array(raw.length+Math.round(rate*.5));x.set(raw);done=new Float32Array(x.length);v.run(x,done);return done}
+async function playTake(){stopTake();if(!raw)return;await ctx();const d=render(),b=ac.createBuffer(1,d.length,rate);b.copyToChannel(d,0);const s=player=ac.createBufferSource();s.buffer=b;s.connect(an);s.onended=()=>{if(player==s){player=null;route();sync()}};s.start();route();sync()}
+function stopTake(){const s=player;player=null;try{s?.stop()}catch{}sync()}
+$('play').onclick=()=>player?stopTake():playTake();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stopTake();say('Reading the file…');try{await ctx();const b=await ac.decodeAudioData(await f.arrayBuffer()),r=new Float32Array(b.length);for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<r.length;i++)r[i]+=d[i]/b.numberOfChannels}rate=b.sampleRate;setTake(r,f.name);playTake()}catch{say('That file has no audio this browser can read. Try an MP3 or WAV.',true)}};
+function wav(d){const v=new DataView(new ArrayBuffer(44+d.length*2)),t=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));t(0,'RIFF');v.setUint32(4,36+d.length*2,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);t(36,'data');v.setUint32(40,d.length*2,true);for(let i=0;i<d.length;i++)v.setInt16(44+i*2,d[i]*32767,true);return new Blob([v],{type:'audio/wav'})}
+let dl=null;window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{});
+$('save').onclick=async()=>{const data=wav(render()),filename='speaker-voice.wav';try{if(dl)await dl.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}say('Saved as '+filename+'.')}catch{say('The file was not saved.',true)}};
+
+$('mic').onchange=async()=>{pick.mic=$('mic').value;keep();if(node&&!isRec){const w=isLive;isLive=false;closeMic();isLive=w;try{await openMic()}catch(e){micFail(e)}}};
+$('out').onchange=async()=>{pick.out=$('out').value;keep();try{await route();cableNote()}catch(e){outFail(e)}};
+$('hear').onchange=()=>{if(!toCable()&&$('hear').checked)say('You already hear yourself: the voice is going to your speakers.');route()};
+$('dry').onchange=()=>{node?.send({dry:$('dry').checked});say($('dry').checked?'Your real voice is going through.':'The deep voice is back on.')};
+const outFail=()=>{pick.out=$('out').value='';keep();say('This browser would not let the page choose an output. Open it in Chrome or Edge on a computer.',true)};
+const cableNote=()=>{const o=$('out').selectedOptions[0];$('cable').textContent=toCable()?`Connected to ${o.text}. Now do steps 3 and 4 in Discord.`:'Do step 1 first, then press Connect. You only set this up once.'};
+$('connect').onclick=async()=>{const b=$('connect');b.disabled=true;try{
+ if(!canRoute){outFail();$('cable').textContent='This needs Chrome or Edge on a computer.';return}
+ if(!isLive){const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop())}
+ const d=await listDevices();if(!d.cable){$('cable').textContent='No virtual cable found on this computer yet. Install it in step 1, restart, then press Connect again.';return}
+ pick.out=$('out').value=d.cable.deviceId;keep();
+ if(!isLive)await $('live').onclick();else await route();
+ if(isLive){cableNote();say('You are live on the cable. Only Discord hears it. Tick Hear myself to listen too.')}
+}catch(e){micFail(e);$('cable').textContent='The microphone is blocked. Click the icon left of the web address, allow the microphone, then press Connect again.'}finally{b.disabled=false}};
+navigator.mediaDevices?.addEventListener?.('devicechange',listDevices);listDevices().then(cableNote);
+
+// Speaker grille
+const c=$('grille'),g=c.getContext('2d'),buf=new Float32Array(1024),still=matchMedia('(prefers-reduced-motion:reduce)').matches;let lv=0,wave=new Float32Array(16);
+function draw(){const w=c.clientWidth,h=c.clientHeight,k=devicePixelRatio||1;if(c.width!=Math.round(w*k)||c.height!=Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}
+ let r=0;if(an&&!still){an.getFloatTimeDomainData(buf);for(const x of buf)r+=x*x;r=Math.sqrt(r/1024)}
+ lv+=(Math.min(1,r*3.2)-lv)*.35;wave.copyWithin(1,0);wave[0]=lv;
+ const cs=getComputedStyle(document.body),ink=cs.color;
+ g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,w,h);const R=Math.min(w,h)/2-4,st=R/15;
+ for(let i=0;i<15;i++){const n=i?i*6:1,a=wave[i];g.fillStyle=ink;for(let j=0;j<n;j++){const t=j/n*6.28319+i*.06;g.beginPath();g.arc(w/2+Math.cos(t)*i*st,h/2+Math.sin(t)*i*st,st*(.2+.27*a+.012*(15-i)),0,6.2832);g.fill()}}
+ if(isLive||isRec){g.fillStyle='#d3213c';g.beginPath();g.arc(w/2,h/2,st*(.75+lv*.9),0,6.2832);g.fill()}
+ requestAnimationFrame(draw)}
+draw();
+}</script>
+</body></html>
